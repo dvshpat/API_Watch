@@ -1,0 +1,29 @@
+{
+  "name": "@apiwatch/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.mjs",
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild src/server.ts --platform=node --format=esm --packages=external --bundle --external:node:* --outfile=dist/server.mjs --alias:@apiwatch/shared=./../../packages/shared/src/index.ts"
+  },
+  "dependencies": {
+    "@apiwatch/shared": "0.1.0",
+    "argon2": "^0.44.0",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.0.0",
+    "helmet": "^8.0.0",
+    "mongoose": "^9.0.0",
+    "zod": "^4.0.0",
+    "express-rate-limit": "^8.0.0"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.0",
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.0",
+    "tsx": "^4.0.0"
+  }
+}

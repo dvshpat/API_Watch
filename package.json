@@ -1,0 +1,25 @@
+{
+  "name": "apiwatch",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": "^24.0.0 || ^26.0.0"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w @apiwatch/api",
+    "dev:web": "npm run dev -w @apiwatch/web",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "typescript": "^7.0.0",
+    "vitest": "^5.0.0"
+  }
+}
