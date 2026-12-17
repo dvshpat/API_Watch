@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, ArrowRight, FolderOpen, LogOut } from 'lucide-react'
+import { Activity, ArrowRight, FolderOpen, LayoutDashboard, LogOut } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router'
 import { loginSchema, registerSchema, type User } from '@apiwatch/shared'
@@ -11,7 +11,7 @@ export function ErrorMessage({ error }: { error: Error | null }) {
 }
 
 function Brand() {
-  return <Link className="brand" to="/projects"><span><Activity size={19} aria-hidden="true" /></span>APIWatch</Link>
+  return <Link className="brand" to="/dashboard"><span><Activity size={19} aria-hidden="true" /></span>APIWatch</Link>
 }
 
 export function AuthPage({ mode }: { mode: 'register' | 'login' }) {
@@ -24,7 +24,7 @@ export function AuthPage({ mode }: { mode: 'register' | 'login' }) {
     onSuccess: (user) => {
       queryClient.clear()
       queryClient.setQueryData(['session'], user)
-      navigate('/projects', { replace: true })
+      navigate('/dashboard', { replace: true })
     },
   })
 
@@ -89,6 +89,7 @@ export function WorkspaceLayout() {
       <aside className="sidebar">
         <Brand />
         <nav aria-label="Workspace">
+          <NavLink to="/dashboard"><LayoutDashboard size={18} aria-hidden="true" /> Dashboard</NavLink>
           <NavLink to="/projects"><FolderOpen size={18} aria-hidden="true" /> Projects</NavLink>
         </nav>
         <div className="account">
@@ -103,4 +104,3 @@ export function WorkspaceLayout() {
     </div>
   )
 }
-

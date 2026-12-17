@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowUpRight, FolderOpen, Plus, Radio } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import type { Endpoint, Project } from '@apiwatch/shared'
 import { api } from './api'
+import { parseRequest, requestDraft, RequestFields } from './request-editor'
 import { ErrorMessage } from './workspace'
 
 export function Projects() {
@@ -14,6 +16,7 @@ export function Projects() {
   const create = useMutation({
     mutationFn: (input: { name: string; description: string }) => api<Project>('/projects', input),
     onSuccess: (project) => {
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       void queryClient.invalidateQueries({ queryKey: ['projects'] })
       navigate('/projects/' + project.id)
     },
@@ -60,9 +63,12 @@ export function ProjectDetail() {
   const project = useQuery({ queryKey: ['project', projectId], queryFn: () => api<Project>(path) })
   const endpoints = useQuery({ queryKey: ['endpoints', projectId], queryFn: () => api<Endpoint[]>(path + '/endpoints'), enabled: project.isSuccess })
   const form = useForm<{ name: string }>()
+  const [configurable, setConfigurable] = useState(false)
+  const [draft, setDraft] = useState(() => requestDraft())
   const create = useMutation({
-    mutationFn: (input: { name: string }) => api<Endpoint>(path + '/endpoints', input),
+    mutationFn: (input: { name: string }) => api<Endpoint>(path + '/endpoints', { ...input, request: configurable ? parseRequest(draft) : undefined }),
     onSuccess: (endpoint) => {
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       void queryClient.invalidateQueries({ queryKey: ['endpoints', projectId] })
       navigate(path + '/endpoints/' + endpoint.id)
     },
@@ -83,19 +89,24 @@ export function ProjectDetail() {
             <h2 id="endpoints">Endpoints</h2>
             {endpoints.isPending && <p role="status">Loading endpoints…</p>}
             <ErrorMessage error={endpoints.error} />
-            {endpoints.data?.length === 0 && <p className="empty"><Radio aria-hidden="true" /> Add a demo endpoint to capture your first baseline.</p>}
+            {endpoints.data?.length === 0 && <p className="empty"><Radio aria-hidden="true" /> Add an endpoint to capture your first baseline.</p>}
             {endpoints.data?.map((endpoint) => (
               <Link className="list-card" key={endpoint.id} to={path + '/endpoints/' + endpoint.id}>
-                <span><strong>{endpoint.name}</strong><small>{endpoint.baseline ? 'Baseline v' + endpoint.baseline.version : 'No baseline'}</small></span>
+                <span><strong>{endpoint.name}</strong><small>{endpoint.request ? endpoint.request.method + ' · ' : 'Demo · '}{endpoint.baseline ? 'Baseline v' + endpoint.baseline.version : 'No baseline'}</small></span>
                 <ArrowUpRight size={17} aria-hidden="true" />
               </Link>
             ))}
           </section>
-          <section className="panel" aria-labelledby="new-endpoint">
-            <h2 id="new-endpoint">New demo endpoint</h2>
-            <p className="muted">Use a synthetic user profile to try the baseline workflow.</p>
+          <section className="panel builder" aria-labelledby="new-endpoint">
+            <h2 id="new-endpoint">New endpoint</h2>
             <form onSubmit={form.handleSubmit((input) => create.mutate(input))}>
               <label>Endpoint name<input required maxLength={80} {...form.register('name')} /></label>
+              <label>Endpoint type<select value={configurable ? 'http' : 'demo'} onChange={(event) => {
+                create.reset(); setConfigurable(event.target.value === 'http')
+              }}>
+                <option value="demo">Synthetic demo</option><option value="http">HTTP request</option>
+              </select></label>
+              {configurable && <RequestFields draft={draft} onChange={setDraft} />}
               <ErrorMessage error={create.error} />
               <button className="button primary" disabled={create.isPending}><Plus size={16} aria-hidden="true" /> Add endpoint</button>
             </form>
@@ -105,4 +116,3 @@ export function ProjectDetail() {
     </>
   )
 }
-
