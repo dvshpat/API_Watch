@@ -1,4 +1,11 @@
 import { z } from 'zod'
+import { httpRequestSchema, type ExecutionFailure, type HttpRequest, type Json } from './request.js'
+import type { Assertion, AssertionResult } from './assertion.js'
+import type { BaselineVersion } from './comparison.js'
+
+export * from './request.js'
+export * from './assertion.js'
+export * from './comparison.js'
 
 export const loginSchema = z.object({
   email: z.email().trim().toLowerCase().max(254),
@@ -17,20 +24,24 @@ export const projectSchema = z.object({
 
 export const endpointSchema = z.object({
   name: z.string().trim().min(1).max(80),
+  request: httpRequestSchema.optional(),
 })
 
 export const runSchema = z.object({
-  scenario: z.enum(['stable', 'changed']),
+  scenario: z.enum(['stable', 'changed']).optional(),
 })
 
 export type User = { id: string; email: string; displayName: string }
 export type Project = z.output<typeof projectSchema> & { id: string }
-export type Endpoint = z.output<typeof endpointSchema> & {
+export type Endpoint = {
+  name: string
+  request: HttpRequest | null
+  assertions: Assertion[]
   id: string
-  baseline: { executionId: string; version: number } | null
+  ignoredPaths: string[]
+  baseline: Pick<BaselineVersion, 'executionId' | 'version'> | null
 }
-export type Scenario = z.infer<typeof runSchema>['scenario']
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
+export type Scenario = NonNullable<z.infer<typeof runSchema>['scenario']>
 
 export type Change =
   | { path: string; kind: 'ADDED'; current: Json }
@@ -40,18 +51,51 @@ export type Change =
 export type Comparison = {
   baselineVersion: number
   changes: Change[]
+  changesTruncated?: boolean
+  ignoredPaths?: string[]
+  statusChange?: { baseline: number; current: number }
   latencyDeltaMs: number
   latencyDeltaPercent: number | null
   latencyRegression: boolean
 }
 
-export type Execution = {
+export type ExecutionSummary = {
   id: string
-  scenario: Scenario
-  status: number
+  scenario: Scenario | 'http'
+  status: number | null
   durationMs: number
-  body: Json
+  responseBytes: number | null
+  failure: ExecutionFailure | null
   createdAt: string
+}
+
+export type Execution = ExecutionSummary & {
+  body: Json
+  assertionResults: AssertionResult[]
   comparison: Comparison | null
 }
 
+export type RecentRegression = {
+  executionId: string
+  projectName: string
+  endpointName: string
+  createdAt: string
+  failureCode: ExecutionFailure['code'] | null
+  statusChanged: boolean
+  latencyRegression: boolean
+  jsonChanges: number
+  changesTruncated: boolean
+  failedAssertions: number
+}
+
+export type DashboardSummary = {
+  projectCount: number
+  endpointCount: number
+  recentRegressions: RecentRegression[]
+}
+
+export type ExecutionReport = {
+  project: Pick<Project, 'id' | 'name'>
+  endpoint: Pick<Endpoint, 'id' | 'name'>
+  execution: Execution
+}
