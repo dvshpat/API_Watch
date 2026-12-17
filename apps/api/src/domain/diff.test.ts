@@ -36,3 +36,25 @@ describe('JSON comparison', () => {
   })
 })
 
+
+describe('ignored comparison paths', () => {
+  it('filters exact paths, quoted keys, and wildcard array fields', () => {
+    const before = { items: [{ stamp: 1, value: 1 }, { stamp: 1, value: 2 }], 'x.y': null, gone: true }
+    const after = { items: [{ stamp: 2, value: 1 }, { stamp: 2, value: 3 }], 'x.y': true, added: 1 }
+    expect(diffJson(before, after, 200, ['$.items[*].stamp', '$["x.y"]', '$.gone', '$.added'])).toEqual([
+      { kind: 'VALUE_CHANGED', path: '$.items[1].value', baseline: 2, current: 3 },
+    ])
+  })
+
+  it('preserves matching positions and excludes ignored descendants from previews', () => {
+    expect(diffJson({ items: [1, 2] }, { items: [9, 2, 3], extra: { hidden: true, shown: 1 } }, 200,
+      ['$.items[0]', '$.items[2]', '$.extra.hidden'])).toEqual([
+      { kind: 'ADDED', path: '$.extra', current: { shown: 1 } },
+    ])
+  })
+
+  it('records the applied rules and keeps latency evaluation independent', () => {
+    const report = compareSamples(demoSample('stable'), demoSample('changed'), 1, ['$.user'])
+    expect(report).toMatchObject({ ignoredPaths: ['$.user'], changes: [], latencyRegression: true })
+  })
+})

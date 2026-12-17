@@ -1,9 +1,10 @@
-import type { Comparison, Execution, Scenario } from '@apiwatch/shared'
+import type { Comparison, Scenario } from '@apiwatch/shared'
+import type { Sample } from '../infrastructure/http/execute'
 import { diffJson } from './diff'
 
-type Sample = Pick<Execution, 'status' | 'durationMs' | 'body'>
+type Comparable = Pick<Sample, 'status' | 'durationMs' | 'body'>
 
-const samples: Record<Scenario, Sample> = {
+const samples: Record<Scenario, Comparable> = {
   stable: {
     status: 200,
     durationMs: 400,
@@ -17,17 +18,21 @@ const samples: Record<Scenario, Sample> = {
 }
 
 export function demoSample(scenario: Scenario): Sample {
-  return samples[scenario]
+  const sample = samples[scenario]
+  return { ...sample, headers: { 'content-type': 'application/json' }, responseBytes: Buffer.byteLength(JSON.stringify(sample.body)) }
 }
 
-export function compareSamples(baseline: Sample, current: Sample, baselineVersion: number): Comparison {
+export function compareSamples(baseline: Comparable, current: Comparable, baselineVersion: number, ignoredPaths: string[] = []): Comparison {
+  const changes = diffJson(baseline.body, current.body, 201, ignoredPaths)
   const latencyDeltaMs = current.durationMs - baseline.durationMs
   return {
     baselineVersion,
-    changes: diffJson(baseline.body, current.body),
+    ignoredPaths,
+    changes: changes.slice(0, 200),
+    changesTruncated: changes.length > 200,
+    statusChange: baseline.status === current.status ? undefined : { baseline: baseline.status, current: current.status },
     latencyDeltaMs,
     latencyDeltaPercent: baseline.durationMs > 0 ? latencyDeltaMs / baseline.durationMs * 100 : null,
     latencyRegression: current.durationMs > baseline.durationMs * 1.25 && latencyDeltaMs >= 100,
   }
 }
-

@@ -1,5 +1,5 @@
 import { model, Schema } from 'mongoose'
-import type { Comparison, Json, Scenario } from '@apiwatch/shared'
+import type { AssertionResult, Comparison, Execution, ExecutionFailure, ExecutionSummary, Json } from '@apiwatch/shared'
 
 export const UserModel = model('User', new Schema({
   email: { type: String, required: true, unique: true },
@@ -24,30 +24,45 @@ export const ProjectModel = model('Project', project)
 const endpoint = new Schema({
   projectId: { type: Schema.Types.ObjectId, required: true, index: true },
   name: { type: String, required: true },
+  request: { type: Schema.Types.Mixed, default: null },
   baselineExecutionIds: { type: [Schema.Types.ObjectId], default: [] },
+  activeBaselineVersion: Number,
+  ignoredPaths: { type: [String], default: [] },
+  assertions: { type: [Schema.Types.Mixed], default: [] },
 }, { timestamps: true })
 export const EndpointModel = model('Endpoint', endpoint)
 
 const execution = new Schema({
   endpointId: { type: Schema.Types.ObjectId, required: true },
-  scenario: { type: String, required: true, enum: ['stable', 'changed'] },
-  status: { type: Number, required: true },
+  scenario: { type: String, required: true, enum: ['stable', 'changed', 'http'] },
+  status: { type: Number, default: null },
   durationMs: { type: Number, required: true },
-  body: { type: Schema.Types.Mixed, required: true },
+  body: { type: Schema.Types.Mixed, default: null },
+  responseBytes: { type: Number, default: null },
+  failure: { type: Schema.Types.Mixed, default: null },
+  assertionResults: { type: [Schema.Types.Mixed], default: [] },
   comparison: { type: Schema.Types.Mixed, default: null },
 }, { timestamps: true })
 execution.index({ endpointId: 1, createdAt: -1, _id: -1 })
 export const ExecutionModel = model('Execution', execution)
 
-export function executionView(record: InstanceType<typeof ExecutionModel>) {
+export function executionSummary(record: InstanceType<typeof ExecutionModel>): ExecutionSummary {
   return {
-    id: record.id as string,
-    scenario: record.scenario as Scenario,
-    status: record.status,
+    id: record.id,
+    scenario: record.scenario,
+    status: record.status ?? null,
     durationMs: record.durationMs,
-    body: record.body as Json,
-    comparison: record.comparison as Comparison | null,
+    responseBytes: record.responseBytes ?? null,
+    failure: (record.failure ?? null) as ExecutionFailure | null,
     createdAt: record.createdAt.toISOString(),
   }
 }
 
+export function executionView(record: InstanceType<typeof ExecutionModel>): Execution {
+  return {
+    ...executionSummary(record),
+    body: (record.body ?? null) as Json,
+    assertionResults: (record.assertionResults ?? []) as AssertionResult[],
+    comparison: (record.comparison ?? null) as Comparison | null,
+  }
+}
