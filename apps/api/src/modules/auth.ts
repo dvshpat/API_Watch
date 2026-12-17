@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
+import { isIP } from 'node:net'
 import { argon2id, hash, verify } from 'argon2'
 import { Router, type RequestHandler, type Response } from 'express'
-import { rateLimit } from 'express-rate-limit'
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import type { Types } from 'mongoose'
 import { loginSchema, registerSchema, type User } from '@apiwatch/shared'
 import { config } from '../config'
@@ -57,6 +58,12 @@ export async function createAuthRouter() {
   const limitAuth = rateLimit({
     windowMs: 60_000,
     limit: 10,
+    keyGenerator: (request) => {
+      // Railway's HTTP edge supplies the remote address. Other environments use the socket peer.
+      const edgeAddress = config.RAILWAY_ENVIRONMENT_ID ? request.get('X-Real-IP') : undefined
+      const address = edgeAddress && isIP(edgeAddress) ? edgeAddress : request.socket.remoteAddress
+      return ipKeyGenerator(address ?? 'unknown')
+    },
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { message: 'Too many attempts. Try again in a minute.' },
@@ -99,4 +106,3 @@ export async function createAuthRouter() {
 
   return router
 }
-
