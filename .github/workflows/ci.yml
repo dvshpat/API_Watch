@@ -29,4 +29,11 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-
+      - name: Check the production container
+        run: |
+          docker build -t apiwatch-ci .
+          docker run -d --name apiwatch-ci --network host \
+            -e PORT=4400 -e WEB_ORIGIN=https://apiwatch.example \
+            -e MONGODB_URI=mongodb://127.0.0.1:27017/apiwatch_production_smoke apiwatch-ci
+          trap 'docker rm -f apiwatch-ci >/dev/null' EXIT
+          node tests/smoke/production.mjs http://127.0.0.1:4400 https://apiwatch.example || { docker logs apiwatch-ci; exit 1; }

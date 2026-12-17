@@ -41,7 +41,30 @@ npm run test:e2e
 
 Playwright starts the development servers and uses an `apiwatch_test` database on local MongoDB. Stop any development servers on ports 4000 and 5173 before running it. Set `APIWATCH_TEST_MONGODB_URI` to use a dedicated MongoDB instance or `PLAYWRIGHT_CHANNEL=chrome` to use installed Chrome.
 
-## Current scope
+## Configure an HTTP endpoint
 
-The first slice supports the built-in synthetic profile. Configurable HTTP requests, outbound target policy, secret headers, no-code assertions, ignored JSON paths, and deployment are subsequent milestones.
+1. In the root `.env`, set `ALLOWED_TARGET_ORIGINS` to a comma-separated list of authorized API origins, such as `https://api.example.com`. Include the scheme and any non-default port, then restart the API. The default list is empty.
+2. If you need Bearer or API-key headers, generate a persistent key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` and put it in `DATA_ENCRYPTION_KEY`. Secret headers require HTTPS and are masked after saving. Leave a saved value blank to preserve it on the same origin.
+3. In a project, select **HTTP request**, enter a method and URL, and add any headers and JSON body. Save the endpoint, then choose **Run request**. Request edits take effect after **Save request**.
 
+The executor requires an exact approved origin, validates all IPv4 and IPv6 DNS answers, and pins each connection to a validated address. Optional redirects stay on the same origin with up to three hops. Runs accept up to 256 KiB of request JSON, 1 MiB of response data, and one timeout across DNS, redirects, and the response stream. Responses must contain UTF-8 JSON or an empty body. Keep credentials in secret headers so APIWatch can encrypt them.
+
+## Add assertions
+
+From either endpoint type, add a check in **Assertions** and run the endpoint. Checks cover status, latency, headers, JSON field presence and type, JSON value equality, array length, and response text. JSON paths support object properties and array indices, such as `$.user.id` and `$.items[0]`. Results are saved with each run. A new baseline requires a successful response and passing assertions.
+
+## Review recent regressions
+
+After signing in, **Dashboard** shows project and endpoint totals and the ten most recent runs with JSON changes, status changes, latency regressions, failed assertions, or failed requests. Select **View report** to open the saved result for that execution.
+
+## Tune comparisons and manage baselines
+
+Save ignored paths under **Comparison settings**, one per line. Paths can target a property, a quoted key such as `$["request.id"]`, a specific array position, or all positions with a wildcard such as `$.items[*].updatedAt`. A diff row can add an exact path or an array wildcard to the draft. Remove a line and save to compare that path again.
+
+Ignored paths apply to the JSON diff for future runs. Assertions still inspect the response, and previous reports retain their original baseline and comparison rules.
+
+**Baseline versions** lists saved snapshots. Open the original run or activate an older version for future comparisons. Saving a new snapshot adds a version without changing any older snapshot.
+
+## Deployment
+
+See [Deploy APIWatch on Railway with MongoDB Atlas](docs/deploy-railway.md) for the service, database access, environment variables, and deployment checks.

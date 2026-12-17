@@ -1,0 +1,13 @@
+.git
+.github
+.agents
+.codex
+.aws
+**/node_modules
+**/dist
+**/coverage
+**/.env*
+**/*.local
+**/.npmrc
+playwright-report
+test-results
