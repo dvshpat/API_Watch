@@ -4,9 +4,9 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, body?: unknown): Promise<T> {
+export async function api<T>(path: string, body?: unknown, method: string = 'POST'): Promise<T> {
   const response = await fetch('/api/v1' + path, body === undefined ? undefined : {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
@@ -17,4 +17,3 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   if (response.status === 204) return undefined as T
   return response.json()
 }
-
